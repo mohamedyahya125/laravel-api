@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePostRequest;
 use App\Http\Resources\PostResource;
@@ -15,7 +16,9 @@ class PostController extends Controller
      */
     public function index()
     {
-        return PostResource::collection(Post::with('author')->paginate());
+        $user = request()->user();
+        $posts = $user->post()->with('author')->paginate();
+        return PostResource::collection($posts);
     }
 
     /**
@@ -24,7 +27,7 @@ class PostController extends Controller
     public function store(StorePostRequest $request)
     {
         $data = $request->validated();
-        $data['author_id'] = 1;
+        $data['author_id'] = $request->user()->id;
         $post = Post::create($data);
         return new PostResource($post);
     }
@@ -35,6 +38,9 @@ class PostController extends Controller
     public function show(Post $post)
     {
 
+
+        abort_if(Auth::id() != $post->author_id, 403, 'Access Forbidden');
+
         return new PostResource($post);
     }
 
@@ -43,6 +49,8 @@ class PostController extends Controller
      */
     public function update(Request $request, Post $post)
     {
+        abort_if(Auth::id() != $post->author_id, 403, 'Access Forbidden');
+
         $data = $request->validate([
             'title' => 'required|string|min:2',
             'body' => 'required|string|min:2',
@@ -56,6 +64,8 @@ class PostController extends Controller
      */
     public function destroy(Post $post)
     {
+        abort_if(Auth::id() != $post->author_id, 403, 'Access Forbidden');
+
         $post->delete();
         return response()->noContent();
     }
